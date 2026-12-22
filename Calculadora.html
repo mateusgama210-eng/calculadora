@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculadora</title>
+<meta name="claude:search" content="Uma calculadora online em português com as quatro operações, porcentagem e histórico das contas. Funciona por toque, mouse ou teclado, com visor no estilo de calculadora de mesa.">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#dfe6e4;--corpo:#24434a;--visor:#c3d4b4;--tinta:#14251f;--tecla:#f4f7f5;--op:#f2b84b;--igual:#e4684a;--texto:#14251f;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1a1c;--corpo:#1d3238;--tecla:#d9e2df;--texto:#d9e2df}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1a1c;--corpo:#1d3238;--tecla:#d9e2df;--texto:#d9e2df}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--texto);font-family:Lexend,system-ui,sans-serif;display:grid;place-items:center;padding:16px}
+main{width:min(100%,360px);background:var(--corpo);padding:18px;border-radius:20px 20px 36px 36px}
+.visor{background:var(--visor);color:var(--tinta);border-radius:8px;padding:12px;text-align:right;margin-bottom:16px;font-variant-numeric:tabular-nums}
+#hist{height:60px;overflow-y:auto;font-size:.8rem;opacity:.7}
+#conta{min-height:1.4em;overflow-wrap:anywhere}
+#num{font-size:2.6rem;font-weight:300;overflow-wrap:anywhere}
+.teclas{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+button{font:500 1.35rem Lexend,system-ui,sans-serif;height:62px;border:0;border-radius:12px;background:var(--tecla);color:var(--tinta);box-shadow:0 4px 0 #0006;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #0006}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.op{background:var(--op)}.ig{background:var(--igual)}.fn{background:#9fb8b5}
+</style>
+</head>
+<body>
+<main>
+<div class="visor"><div id="hist" aria-label="Histórico"></div><div id="conta"></div><div id="num" aria-live="polite">0</div></div>
+<div class="teclas" id="teclas"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let atual="0",partes=[],novo=false,fim=false;
+const fmt=s=>{if(s==="Erro")return s;const[i,d]=String(s).split(".");const n=i.includes("e")?i:i.replace(/\B(?=(\d{3})+(?!\d))/g,".");return d===undefined?n:n+","+d};
+const arred=n=>Number.isFinite(n)?String(parseFloat(n.toPrecision(12))):"Erro";
+function calc(p){
+  const s=[+p[0]];
+  for(let i=1;i<p.length;i+=2){
+    const o=p[i],n=+p[i+1];
+    if(o==="×")s.push(s.pop()*n);else if(o==="÷")s.push(s.pop()/n);else s.push(o==="−"?-n:n);
+  }
+  return s.reduce((a,b)=>a+b);
+}
+function tecla(k){
+  if(k==="C"){atual="0";partes=[];novo=fim=false}
+  else if(atual==="Erro")return;
+  else if(/^\d$|^,$/.test(k)){
+    if(novo||fim){atual="0";novo=fim=false}
+    if(k===","){if(!atual.includes("."))atual+="."}
+    else if(atual.replace(/\D/g,"").length<15)atual=atual==="0"?k:atual+k;
+  }
+  else if("+−×÷".includes(k)){
+    if(novo)partes[partes.length-1]=k;
+    else{partes.push(atual,k);novo=true}
+    fim=false;
+  }
+  else if(k==="⌫"){if(!novo&&!fim)atual=atual.slice(0,-1).replace(/^-?$/,"0")}
+  else if(k==="±"){if(novo){atual="0";novo=false}atual=arred(-atual);fim=false}
+  else if(k==="%"){
+    const o=partes.at(-1);
+    const base=o==="+"||o==="−"?calc(partes.slice(0,-1)):1;
+    atual=arred(base*atual/100);novo=false;
+  }
+  else if(k==="="&&partes.length){
+    const p=[...partes,atual],r=arred(calc(p));
+    const linha=document.createElement("div");
+    linha.textContent=p.map((x,i)=>i%2?x:fmt(x)).join(" ")+" = "+fmt(r);
+    $("hist").append(linha);$("hist").scrollTop=1e6;
+    atual=r;partes=[];novo=false;fim=true;
+  }
+  $("num").textContent=fmt(atual);
+  $("conta").textContent=partes.map((x,i)=>i%2?x:fmt(x)).join(" ");
+}
+const nomes={C:"Limpar","⌫":"Apagar","±":"Trocar sinal"};
+for(const k of ["C","⌫","%","÷","7","8","9","×","4","5","6","−","1","2","3","+","±","0",",","="]){
+  const b=document.createElement("button");
+  b.textContent=k;b.ariaLabel=nomes[k]||k;
+  b.className=k==="="?"ig":"+−×÷".includes(k)?"op":"C⌫%".includes(k)?"fn":"";
+  b.onclick=()=>tecla(k);
+  $("teclas").append(b);
+}
+addEventListener("keydown",e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const k={"*":"×","/":"÷","-":"−",".":",",Enter:"=",Escape:"C",Backspace:"⌫"}[e.key]||e.key;
+  if(/^[\d,+−×÷=%C⌫]$/.test(k)){e.preventDefault();tecla(k)}
+});
+</script>
+</body>
+</html>
